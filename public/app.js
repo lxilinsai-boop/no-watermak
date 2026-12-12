@@ -130,11 +130,13 @@ function renderResult(data, sourceUrl) {
 
   if (data.video.hd_url) {
     const sizeText = formatBytes(data.video.hd_size);
+    const filename = `${baseName}-hd.mp4`;
     downloadActions.appendChild(
       createDownloadButton(
         "Unduh HD · Tanpa Watermark",
         sizeText ? `MP4 · ${sizeText}` : "MP4 HD",
-        buildDownloadHref(data.video.hd_url, `${baseName}-hd.mp4`, "video"),
+        buildDownloadHref(data.video.hd_url, filename, "video"),
+        filename,
         "dl-btn-primary"
       )
     );
@@ -143,22 +145,26 @@ function renderResult(data, sourceUrl) {
   if (data.video.sd_url) {
     const sizeText = formatBytes(data.video.sd_size);
     const cls = data.video.hd_url ? "dl-btn-secondary" : "dl-btn-primary";
+    const filename = `${baseName}.mp4`;
     downloadActions.appendChild(
       createDownloadButton(
         "Unduh SD · Tanpa Watermark",
         sizeText ? `MP4 · ${sizeText}` : "MP4",
-        buildDownloadHref(data.video.sd_url, `${baseName}.mp4`, "video"),
+        buildDownloadHref(data.video.sd_url, filename, "video"),
+        filename,
         cls
       )
     );
   }
 
   if (data.audio.url) {
+    const filename = `${baseName}.mp3`;
     downloadActions.appendChild(
       createDownloadButton(
         "Unduh Audio",
         "MP3",
-        buildDownloadHref(data.audio.url, `${baseName}.mp3`, "audio"),
+        buildDownloadHref(data.audio.url, filename, "audio"),
+        filename,
         "dl-btn-subtle"
       )
     );
@@ -178,11 +184,17 @@ function renderResult(data, sourceUrl) {
       img.alt = `Foto slide ${index + 1}`;
       img.loading = "lazy";
 
+      const photoFile = `${baseName}-slide-${index + 1}.jpg`;
+      const photoHref = buildDownloadHref(imgUrl, photoFile, "image");
       const link = document.createElement("a");
       link.className = "photo-dl";
-      link.href = buildDownloadHref(imgUrl, `${baseName}-slide-${index + 1}.jpg`, "image");
+      link.href = photoHref;
+      link.setAttribute("download", photoFile);
       link.textContent = "Unduh";
-      link.addEventListener("click", () => showToast(`Mengunduh foto #${index + 1}...`));
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        triggerDirectDownload(link, photoHref, photoFile, `Mengunduh foto #${index + 1}...`);
+      });
 
       card.appendChild(img);
       card.appendChild(link);
@@ -204,10 +216,56 @@ function renderResult(data, sourceUrl) {
   });
 }
 
-function createDownloadButton(label, meta, href, variantClass) {
+async function triggerDirectDownload(el, href, filename, toastMessage = "Mengunduh file...") {
+  if (el.dataset.downloading === "1") return;
+  el.dataset.downloading = "1";
+  const metaEl = el.querySelector(".dl-meta");
+  const originalMeta = metaEl ? metaEl.textContent : null;
+  const originalText = !metaEl ? el.textContent : null;
+
+  if (metaEl) metaEl.textContent = "Mengunduh...";
+  else el.textContent = "...";
+  el.style.opacity = "0.75";
+  showToast(toastMessage);
+
+  try {
+    const res = await fetch(href);
+    if (!res.ok) throw new Error("Download failed");
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    const tempLink = document.createElement("a");
+    tempLink.href = blobUrl;
+    tempLink.download = filename;
+    tempLink.style.display = "none";
+    document.body.appendChild(tempLink);
+    tempLink.click();
+    tempLink.remove();
+
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+    showToast("Unduhan selesai!");
+  } catch {
+    // Fallback langsung jika CDN memblokir fetch CORS
+    const fallbackLink = document.createElement("a");
+    fallbackLink.href = href;
+    fallbackLink.setAttribute("download", filename);
+    fallbackLink.style.display = "none";
+    document.body.appendChild(fallbackLink);
+    fallbackLink.click();
+    fallbackLink.remove();
+  } finally {
+    delete el.dataset.downloading;
+    el.style.opacity = "";
+    if (metaEl && originalMeta !== null) metaEl.textContent = originalMeta;
+    else if (originalText !== null) el.textContent = originalText;
+  }
+}
+
+function createDownloadButton(label, meta, href, filename, variantClass) {
   const a = document.createElement("a");
   a.className = `dl-btn ${variantClass}`;
   a.href = href;
+  a.setAttribute("download", filename);
   a.rel = "noopener";
 
   const left = document.createElement("span");
@@ -219,7 +277,10 @@ function createDownloadButton(label, meta, href, variantClass) {
 
   a.appendChild(left);
   a.appendChild(right);
-  a.addEventListener("click", () => showToast("Memulai unduhan..."));
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    triggerDirectDownload(a, href, filename);
+  });
   return a;
 }
 

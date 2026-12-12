@@ -160,6 +160,8 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
             "content-disposition",
             format!("attachment; filename=\"{}\"", safe_name),
         )
+        .header("access-control-allow-origin", "*")
+        .header("access-control-expose-headers", "content-disposition")
         .header("cache-control", "private, max-age=300")
         .body(ResponseBody::from(bytes.to_vec()))?)
 }

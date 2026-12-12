@@ -215,6 +215,8 @@ async function handleDownload(reqUrl, res) {
       "Content-Type": contentType,
       "Content-Disposition": `attachment; filename="${safeName}"`,
       "Content-Length": buffer.length,
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers": "Content-Disposition",
     });
     res.end(buffer);
   } catch {
