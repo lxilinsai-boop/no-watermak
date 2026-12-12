@@ -4,18 +4,14 @@ const pasteBtn = document.getElementById("paste-btn");
 const clearBtn = document.getElementById("clear-btn");
 const submitBtn = document.getElementById("submit-btn");
 const btnLabel = submitBtn.querySelector(".btn-label");
-const btnArrow = submitBtn.querySelector(".btn-arrow");
 const spinner = submitBtn.querySelector(".spinner");
 const errorBox = document.getElementById("error-box");
 
-const skeletonSection = document.getElementById("skeleton-section");
 const resultSection = document.getElementById("result-section");
 const resultCover = document.getElementById("result-cover");
 const resultVideo = document.getElementById("result-video");
-const qualityBadge = document.getElementById("quality-badge");
 const resultDuration = document.getElementById("result-duration");
 const previewToggle = document.getElementById("preview-toggle");
-const resetResultBtn = document.getElementById("reset-result-btn");
 const authorAvatar = document.getElementById("author-avatar");
 const authorName = document.getElementById("author-name");
 const authorHandle = document.getElementById("author-handle");
@@ -36,9 +32,6 @@ const toastEl = document.getElementById("toast");
 const HISTORY_KEY = "klip_recent_v1";
 let activePreviewUrl = "";
 let toastTimer = null;
-
-const DOWNLOAD_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
-const AUDIO_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
 
 function showToast(message) {
   toastEl.textContent = message;
@@ -64,15 +57,7 @@ function setLoading(isLoading) {
   urlInput.disabled = isLoading;
   pasteBtn.disabled = isLoading;
   btnLabel.textContent = isLoading ? "Memproses" : "Proses";
-  btnArrow.classList.toggle("hidden", isLoading);
   spinner.classList.toggle("hidden", !isLoading);
-
-  if (isLoading) {
-    resultSection.classList.add("hidden");
-    skeletonSection.classList.remove("hidden");
-  } else {
-    skeletonSection.classList.add("hidden");
-  }
 }
 
 function formatNumber(num) {
@@ -123,33 +108,11 @@ function resetVideoPlayer() {
   previewToggle.classList.toggle("hidden", !activePreviewUrl);
 }
 
-function createDownloadButton(label, meta, href, variantClass, iconSvg) {
-  const a = document.createElement("a");
-  a.className = `dl-btn ${variantClass}`;
-  a.href = href;
-  a.rel = "noopener";
-
-  const left = document.createElement("span");
-  left.className = "dl-left";
-  left.innerHTML = `${iconSvg}<span></span>`;
-  left.querySelector("span").textContent = label;
-
-  const right = document.createElement("span");
-  right.className = "dl-meta";
-  right.textContent = meta;
-
-  a.appendChild(left);
-  a.appendChild(right);
-  a.addEventListener("click", () => showToast("Memulai unduhan..."));
-  return a;
-}
-
 function renderResult(data, sourceUrl) {
   activePreviewUrl = data.video.sd_url || data.video.hd_url || "";
   resetVideoPlayer();
 
   resultCover.src = data.cover || "";
-  qualityBadge.classList.toggle("hidden", !data.video.hd_url);
   resultDuration.textContent = formatDuration(data.duration);
   resultDuration.classList.toggle("hidden", !data.duration);
 
@@ -172,8 +135,7 @@ function renderResult(data, sourceUrl) {
         "Unduh HD · Tanpa Watermark",
         sizeText ? `MP4 · ${sizeText}` : "MP4 HD",
         buildDownloadHref(data.video.hd_url, `${baseName}-hd.mp4`, "video"),
-        "dl-btn-primary",
-        DOWNLOAD_ICON_SVG
+        "dl-btn-primary"
       )
     );
   }
@@ -186,8 +148,7 @@ function renderResult(data, sourceUrl) {
         "Unduh SD · Tanpa Watermark",
         sizeText ? `MP4 · ${sizeText}` : "MP4",
         buildDownloadHref(data.video.sd_url, `${baseName}.mp4`, "video"),
-        cls,
-        DOWNLOAD_ICON_SVG
+        cls
       )
     );
   }
@@ -198,12 +159,12 @@ function renderResult(data, sourceUrl) {
         "Unduh Audio",
         "MP3",
         buildDownloadHref(data.audio.url, `${baseName}.mp3`, "audio"),
-        "dl-btn-subtle",
-        AUDIO_ICON_SVG
+        "dl-btn-subtle"
       )
     );
   }
 
+  // Render photo slideshow if present
   if (Array.isArray(data.images) && data.images.length > 0) {
     photosWrapper.classList.remove("hidden");
     photosCount.textContent = `${data.images.length} foto`;
@@ -241,6 +202,25 @@ function renderResult(data, sourceUrl) {
     author: data.author.unique_id ? `@${data.author.unique_id}` : data.author.nickname || "@tiktok",
     cover: data.cover || "",
   });
+}
+
+function createDownloadButton(label, meta, href, variantClass) {
+  const a = document.createElement("a");
+  a.className = `dl-btn ${variantClass}`;
+  a.href = href;
+  a.rel = "noopener";
+
+  const left = document.createElement("span");
+  left.textContent = label;
+
+  const right = document.createElement("span");
+  right.className = "dl-meta";
+  right.textContent = meta;
+
+  a.appendChild(left);
+  a.appendChild(right);
+  a.addEventListener("click", () => showToast("Memulai unduhan..."));
+  return a;
 }
 
 async function resolveTikTok(rawInput) {
@@ -354,14 +334,6 @@ clearBtn.addEventListener("click", () => {
   urlInput.focus();
 });
 
-resetResultBtn.addEventListener("click", () => {
-  resetVideoPlayer();
-  resultSection.classList.add("hidden");
-  urlInput.value = "";
-  syncClearButton();
-  urlInput.focus();
-});
-
 pasteBtn.addEventListener("click", async () => {
   try {
     const text = await navigator.clipboard.readText();
@@ -393,13 +365,6 @@ clearHistoryBtn.addEventListener("click", () => {
   localStorage.removeItem(HISTORY_KEY);
   renderHistory();
   showToast("Riwayat dibersihkan.");
-});
-
-// Auto-focus paste shortcut when pressing Ctrl+V anywhere outside input
-document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && document.activeElement !== urlInput) {
-    urlInput.focus();
-  }
 });
 
 renderHistory();
